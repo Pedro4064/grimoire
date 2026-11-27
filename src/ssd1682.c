@@ -6,8 +6,8 @@
  * Controller RAM: 128 x 250 pixels (16 bytes per row).
  *
  * The controller sequence and polarity are ported from the user's supplied
- * ESPHome driver source. This first version deliberately implements full
- * refresh only; differential/fast refresh is left for a later iteration.
+ * ESPHome driver source. Full refresh and full-frame differential refresh are
+ * supported, using the SSD1682 previous-image RAM bank.
  */
 
 #define DT_DRV_COMPAT heltec_ssd1682
@@ -54,10 +54,14 @@ struct ssd1682_config {
     struct gpio_dt_spec reset;
     struct gpio_dt_spec busy;
     struct gpio_dt_spec power;
+    uint32_t full_update_every;
+    uint8_t border_full;
+    uint8_t border_fast;
 };
 
 struct ssd1682_data {
     uint8_t framebuffer[SSD1682_FRAMEBUFFER_SIZE];
+    uint32_t update_count;
 };
 
 static int ssd1682_spi_write(const struct device *dev, const uint8_t *buf,
@@ -256,8 +260,9 @@ static int ssd1682_controller_init(const struct device *dev)
     return ssd1682_set_ram_pointer(dev);
 }
 
-static int ssd1682_configure_full_waveform(const struct device *dev)
+static int ssd1682_configure_waveform(const struct device *dev, bool fast)
 {
+    const struct ssd1682_config *cfg = dev->config;
     int ret;
 
     /* Panel-specific undocumented values from the working ESPHome source. */
@@ -274,7 +279,7 @@ static int ssd1682_configure_full_waveform(const struct device *dev)
 
     ret = ssd1682_command(dev, SSD1682_CMD_BORDER);
     if (ret < 0) return ret;
-    return ssd1682_data_byte(dev, 0x01);
+    return ssd1682_data_byte(dev, fast ? cfg->border_fast : cfg->border_full);
 }
 
 static int ssd1682_write_ram(const struct device *dev, uint8_t ram_command)
@@ -290,32 +295,62 @@ static int ssd1682_write_ram(const struct device *dev, uint8_t ram_command)
                               sizeof(data->framebuffer));
 }
 
-static int ssd1682_refresh_full(const struct device *dev)
+static int ssd1682_refresh(const struct device *dev)
 {
+    const struct ssd1682_config *cfg = dev->config;
+    struct ssd1682_data *data = dev->data;
+    bool full = (data->update_count % cfg->full_update_every) == 0U;
     int ret;
 
-    /* The source implementation resets/reinitializes before a full update. */
-    ret = ssd1682_controller_init(dev);
+    LOG_INF("%s refresh #%u", full ? "Full" : "Differential",
+            data->update_count + 1U);
+
+    /*
+     * The supplied ESPHome implementation reinitializes before every full
+     * refresh. Do not reset before a differential refresh: hardware reset
+     * clears both image RAM banks and destroys the previous-image reference.
+     */
+    if (full) {
+        ret = ssd1682_controller_init(dev);
+        if (ret < 0) return ret;
+    }
+
+    ret = ssd1682_configure_waveform(dev, !full);
     if (ret < 0) return ret;
 
-    ret = ssd1682_configure_full_waveform(dev);
-    if (ret < 0) return ret;
-
-    /* 1=white, 0=black. Keep both RAM banks synchronized for future modes. */
+    /* Write the new image to RAM bank 0x24. */
     ret = ssd1682_write_ram(dev, SSD1682_CMD_WRITE_BW_RAM);
     if (ret < 0) return ret;
-    ret = ssd1682_write_ram(dev, SSD1682_CMD_WRITE_OLD_RAM);
-    if (ret < 0) return ret;
+
+    if (full) {
+        /*
+         * A full refresh establishes a known reference image in both RAM
+         * banks. Subsequent differential refreshes compare 0x24 against 0x26.
+         */
+        ret = ssd1682_write_ram(dev, SSD1682_CMD_WRITE_OLD_RAM);
+        if (ret < 0) return ret;
+    }
 
     ret = ssd1682_command(dev, SSD1682_CMD_UPDATE_CTRL);
     if (ret < 0) return ret;
-    ret = ssd1682_data_byte(dev, 0xF7); /* Full refresh; load LUT from OTP. */
+    ret = ssd1682_data_byte(dev, full ? 0xF7 : 0xFF);
     if (ret < 0) return ret;
 
     ret = ssd1682_command(dev, SSD1682_CMD_MASTER_ACT);
     if (ret < 0) return ret;
 
-    return ssd1682_wait_busy(dev, 30000, "full display refresh");
+    ret = ssd1682_wait_busy(dev, full ? 30000U : 10000U,
+                            full ? "full display refresh" : "differential display refresh");
+    if (ret < 0) return ret;
+
+    if (!full) {
+        /* The displayed image is now the new reference for the next update. */
+        ret = ssd1682_write_ram(dev, SSD1682_CMD_WRITE_OLD_RAM);
+        if (ret < 0) return ret;
+    }
+
+    data->update_count++;
+    return 0;
 }
 
 static int ssd1682_write(const struct device *dev, uint16_t x, uint16_t y,
@@ -363,7 +398,7 @@ static int ssd1682_write(const struct device *dev, uint16_t x, uint16_t y,
 
     /* LVGL may send multiple dirty rectangles. Refresh only after the last. */
     if (!desc->frame_incomplete) {
-        int ret = ssd1682_refresh_full(dev);
+        int ret = ssd1682_refresh(dev);
         if (ret < 0) {
             LOG_ERR("Full refresh failed: %d", ret);
             return ret;
@@ -412,6 +447,11 @@ static int ssd1682_init(const struct device *dev)
     struct ssd1682_data *data = dev->data;
     int ret;
 
+    if (cfg->full_update_every == 0U) {
+        LOG_ERR("full-update-every must be greater than zero");
+        return -EINVAL;
+    }
+
     if (!spi_is_ready_dt(&cfg->spi)) {
         LOG_ERR("SPI bus is not ready");
         return -ENODEV;
@@ -458,6 +498,9 @@ static int ssd1682_init(const struct device *dev)
         .reset = GPIO_DT_SPEC_INST_GET(inst, reset_gpios),                      \
         .busy = GPIO_DT_SPEC_INST_GET(inst, busy_gpios),                        \
         .power = GPIO_DT_SPEC_INST_GET(inst, power_gpios),                      \
+        .full_update_every = DT_INST_PROP_OR(inst, full_update_every, 15),     \
+        .border_full = DT_INST_PROP_OR(inst, border_full, 0x01),               \
+        .border_fast = DT_INST_PROP_OR(inst, border_fast, 0x81),                \
     };                                                                          \
     DEVICE_DT_INST_DEFINE(inst, ssd1682_init, NULL,                            \
                           &ssd1682_data_##inst, &ssd1682_config_##inst,         \

@@ -17,8 +17,10 @@ Wireless Paper V1.2 panel (HT_E0213A367-BW / SSD1682), plus an LVGL 9
 - UART0 console at 115200 baud (GPIO43 TX / GPIO44 RX as routed by the board)
 
 The driver uses the controller initialization and full-refresh sequence from
-the ESPHome source supplied with this conversation. It intentionally supports
-full refresh only. Differential/fast refresh is not implemented yet.
+the ESPHome source supplied with this conversation. It supports full refresh and full-frame differential (fast) refresh. The first
+refresh is full; the default is one full refresh every 15 updates, with the
+intervening updates using the SSD1682 differential waveform. This follows
+the supplied ESPHome implementation.
 
 ## Build
 
@@ -56,9 +58,13 @@ at 115200 baud, 8-N-1.
    Its flush callback packs pixels into Zephyr MONO01 and sends partial regions
    to the native display driver. The SSD1682 driver accumulates those regions
    and performs one full panel refresh at the end of each LVGL frame.
-4. E-paper refresh is slow by design. A full refresh can take around 1.5 s;
-   the driver allows up to 30 s for BUSY to return inactive.
-5. The driver has not been built against your local Zephyr checkout in this
+4. E-paper refresh is slow by design. Full refresh allows up to 30 s for BUSY;
+   differential refresh allows up to 10 s. The counter demo updates every 5 s.
+5. Differential refresh still transfers the complete 4,000-byte framebuffer;
+   it is not yet a rectangular partial-window update. It uses the previous-image
+   RAM bank (0x26) as the reference and synchronizes that bank after each fast
+   refresh. The refresh counter uses `full-update-every = <15>` by default: refresh #1 is full, refreshes #2–#15 are differential, and refresh #16 is full again.
+6. The driver has not been built against your local Zephyr checkout in this
    environment. Treat this as an initial implementation to compile and test;
    API/Kconfig differences in the exact Zephyr 4.3 manifest may require small
    adjustments. In particular, check the LVGL module version and ESP32-S3

@@ -40,6 +40,9 @@
         spi-max-frequency = <4000000>;
         width = <122>;
         height = <250>;
+        full-update-every = <15>;
+        border-full = <0x01>;
+        border-fast = <0x81>;
 
         dc-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
         reset-gpios = <&gpio0 6 GPIO_ACTIVE_LOW>;

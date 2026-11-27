@@ -36,3 +36,18 @@ properties:
     type: phandle-array
     required: true
     description: Active-low VEXT display power enable GPIO
+
+  full-update-every:
+    type: int
+    default: 15
+    description: Number of refreshes between full refreshes; intervening updates use differential refresh
+
+  border-full:
+    type: int
+    default: 1
+    description: SSD1682 border waveform value for full refresh
+
+  border-fast:
+    type: int
+    default: 129
+    description: SSD1682 border waveform value for differential refresh

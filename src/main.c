@@ -66,6 +66,16 @@ static void display_flush(lv_display_t *display, const lv_area_t *area,
     lv_display_flush_ready(display);
 }
 
+
+static void counter_timer_cb(lv_timer_t *timer)
+{
+    lv_obj_t *label = lv_timer_get_user_data(timer);
+    uint32_t uptime = k_uptime_get_32() / 1000U;
+
+    lv_label_set_text_fmt(label, "Hello World!\n\nUptime: %u s", uptime);
+    printk("LVGL uptime: %u seconds\n", uptime);
+}
+
 int main(void)
 {
     lv_display_t *display;
@@ -106,11 +116,14 @@ int main(void)
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
 
     label = lv_label_create(screen);
-    lv_label_set_text(label, "Hello World!");
+    lv_label_set_text(label, "Hello World!\n\nUptime: 0 s");
     lv_obj_set_style_text_color(label, lv_color_hex(0x000000), LV_PART_MAIN);
     lv_obj_align(label, LV_ALIGN_CENTER, 0, 0);
 
-    printk("LVGL initialized; rendering Hello World!\n");
+    /* Each text change triggers an LVGL flush and an e-paper refresh. */
+    lv_timer_create(counter_timer_cb, 5000, label);
+
+    printk("LVGL initialized; counter updates every 5 seconds\n");
 
     while (1) {
         lv_tick_inc(5);
