@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: Heltec Wireless Paper V1.2 SSD1682 e-paper controller
+
+compatible: "heltec,ssd1682"
+
+include: spi-device.yaml
+
+properties:
+  width:
+    type: int
+    required: true
+    description: Visible display width in pixels
+
+  height:
+    type: int
+    required: true
+    description: Visible display height in pixels
+
+  dc-gpios:
+    type: phandle-array
+    required: true
+    description: Data/command selection GPIO (high selects data)
+
+  reset-gpios:
+    type: phandle-array
+    required: true
+    description: Active-low hardware reset GPIO
+
+  busy-gpios:
+    type: phandle-array
+    required: true
+    description: Active-high BUSY GPIO
+
+  power-gpios:
+    type: phandle-array
+    required: true
+    description: Active-low VEXT display power enable GPIO

@@ -1,0 +1,69 @@
+/*
+ * Heltec Wireless Paper V1.2 (ESP32-S3, E0213A367-BW / SSD1682)
+ * Build target: esp32s3_devkitc/esp32s3/procpu
+ *
+ * GPIO45 is on the ESP32-S3's second GPIO controller: gpio1 pin 13.
+ */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/pinctrl/esp32s3-pinctrl.h>
+
+/ {
+    chosen {
+        zephyr,display = &epd;
+        zephyr,console = &uart0;
+        zephyr,shell-uart = &uart0;
+    };
+};
+
+&pinctrl {
+    wireless_paper_spi2_default: wireless_paper_spi2_default {
+        group1 {
+            pinmux = <SPIM2_SCLK_GPIO3>, <SPIM2_MOSI_GPIO2>;
+            output-low;
+        };
+    };
+};
+
+&spi2 {
+    status = "okay";
+    pinctrl-0 = <&wireless_paper_spi2_default>;
+    pinctrl-names = "default";
+    cs-gpios = <&gpio0 4 GPIO_ACTIVE_LOW>;
+
+    #address-cells = <1>;
+    #size-cells = <0>;
+
+    epd: ssd1682@0 {
+        compatible = "heltec,ssd1682";
+        reg = <0>;
+        spi-max-frequency = <4000000>;
+        width = <122>;
+        height = <250>;
+
+        dc-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+        reset-gpios = <&gpio0 6 GPIO_ACTIVE_LOW>;
+        busy-gpios = <&gpio0 7 GPIO_ACTIVE_HIGH>;
+        power-gpios = <&gpio1 13 GPIO_ACTIVE_LOW>;
+
+        status = "okay";
+    };
+};
+
+&spi3 {
+    /* The DevKitC default SPI3 pinctrl overlaps this board's GPIO5 DC pin. */
+    status = "disabled";
+};
+
+&uart0 {
+    current-speed = <115200>;
+    status = "okay";
+};
+
+&gpio0 {
+    status = "okay";
+};
+
+&gpio1 {
+    status = "okay";
+};
