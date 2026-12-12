@@ -8,7 +8,20 @@ list(APPEND DTS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(heltec_wireless_paper_lvgl)
 
+target_include_directories(app PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
 target_sources(app PRIVATE
     src/main.c
     src/ssd1682.c
+    src/ui/ui_flashcard.c
+    src/ui/ui_icons.c
+    src/ui/ui_list.c
+    src/ui/ui_menu.c
+    src/ui/ui_reader.c
+    src/ui/ui_status.c
+    src/ui/ui.c
+    src/presenter/presenter.c
+    src/input/buttons.c
 )

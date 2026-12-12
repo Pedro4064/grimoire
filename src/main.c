@@ -12,82 +12,204 @@
 
 #include <lvgl.h>
 
+#include "ui/ui.h"
+
+/*
+ * Heltec Wireless Paper V1.2 / E0213A367-BW:
+ * native panel geometry is 122 x 250 (portrait).
+ */
 #define DISPLAY_WIDTH       122U
 #define DISPLAY_HEIGHT      250U
 #define LVGL_BUFFER_LINES   16U
-#define MONO_ROW_BYTES     ((DISPLAY_WIDTH + 7U) / 8U)
-#define MONO_BUFFER_SIZE   (MONO_ROW_BYTES * LVGL_BUFFER_LINES)
+#define DEMO_SCREEN_MS      4000U
+#define DEMO_SCREEN_COUNT   15U
 
 static const struct device *epd = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
 
-/* LVGL renders an 8-bit luminance buffer; the flush callback packs it into
- * Zephyr MONO01 (1=white, 0=black) before passing it to the display driver.
- */
-static uint8_t lvgl_draw_buffer[DISPLAY_WIDTH * LVGL_BUFFER_LINES] __aligned(4);
+#define PANEL_WIDTH         122U
+#define PANEL_HEIGHT        250U
+#define LVGL_WIDTH          250U
+#define LVGL_HEIGHT         122U
+
+#define LVGL_BUFFER_LINES   16U
+
+static uint8_t lvgl_draw_buffer[
+    LVGL_WIDTH * LVGL_BUFFER_LINES
+] __aligned(4);
+
+
+#define ROTATED_BUFFER_SIZE (LVGL_WIDTH * LVGL_BUFFER_LINES)
+
+#define MONO_BUFFER_SIZE \
+    (((LVGL_BUFFER_LINES + 7U) / 8U) * PANEL_HEIGHT)
+
+static uint8_t rotated_buffer[ROTATED_BUFFER_SIZE] __aligned(4);
 static uint8_t mono_flush_buffer[MONO_BUFFER_SIZE] __aligned(4);
 
-static void display_flush(lv_display_t *display, const lv_area_t *area,
+static void display_flush(lv_display_t *display,
+                          const lv_area_t *area,
                           uint8_t *px_map)
 {
-    int32_t width = area->x2 - area->x1 + 1;
-    int32_t height = area->y2 - area->y1 + 1;
-    size_t row_bytes = (size_t)((width + 7) / 8);
+    lv_area_t rotated_area = *area;
+
+    lv_display_rotation_t rotation =
+        lv_display_get_rotation(display);
+
+    int32_t src_w = lv_area_get_width(area);
+    int32_t src_h = lv_area_get_height(area);
+
+    const uint8_t *pixels = px_map;
+
+    int32_t out_w = src_w;
+    int32_t out_h = src_h;
+
+    if (rotation != LV_DISPLAY_ROTATION_0) {
+
+        lv_display_rotate_area(display, &rotated_area);
+
+        out_w = lv_area_get_width(&rotated_area);
+        out_h = lv_area_get_height(&rotated_area);
+
+        lv_draw_sw_rotate(
+            px_map,
+            rotated_buffer,
+            src_w,
+            src_h,
+            src_w,
+            out_w,
+            rotation,
+            lv_display_get_color_format(display)
+        );
+        pixels = rotated_buffer;
+    }
+
+    size_t row_bytes = (out_w + 7) / 8;
+    size_t buffer_size = row_bytes * out_h;
+
+    if (buffer_size > sizeof(mono_flush_buffer)) {
+        printk("Flush buffer overflow\n");
+        lv_display_flush_ready(display);
+        return;
+    }
+
     struct display_buffer_descriptor desc = {
-        .buf_size = (uint32_t)(row_bytes * (size_t)height),
-        .width = (uint16_t)width,
-        .height = (uint16_t)height,
-        .pitch = (uint16_t)width,
+        .buf_size = buffer_size,
+        .width = out_w,
+        .height = out_h,
+        .pitch = out_w,
         .frame_incomplete = !lv_display_flush_is_last(display),
     };
-    int32_t row;
-    int32_t col;
-    int ret;
 
-    memset(mono_flush_buffer, 0x00, sizeof(mono_flush_buffer));
+    memset(mono_flush_buffer, 0, sizeof(mono_flush_buffer));
 
-    for (row = 0; row < height; row++) {
-        for (col = 0; col < width; col++) {
-            uint8_t luminance = px_map[(row * width) + col];
+    for (int32_t y = 0; y < out_h; y++) {
+        for (int32_t x = 0; x < out_w; x++) {
 
-            /* A set bit is white in Zephyr's MONO01 format. */
+            uint8_t luminance = pixels[y * out_w + x];
+
             if (luminance >= 128U) {
-                mono_flush_buffer[(row * row_bytes) + (col / 8)] |=
-                    (uint8_t)(0x80U >> (col & 7));
+                mono_flush_buffer[y * row_bytes + (x / 8)] |=
+                    (uint8_t)(0x80U >> (x & 7));
             }
         }
     }
 
-    ret = display_write(epd, (uint16_t)area->x1, (uint16_t)area->y1,
-                        &desc, mono_flush_buffer);
+    int ret = display_write(
+        epd,
+        (uint16_t)rotated_area.x1,
+        (uint16_t)rotated_area.y1,
+        &desc,
+        mono_flush_buffer
+    );
+
     if (ret < 0) {
-        printk("SSD1682 display_write failed: %d\n", ret);
+        printk("display_write failed: %d\n", ret);
     }
 
     lv_display_flush_ready(display);
 }
 
-
-static void counter_timer_cb(lv_timer_t *timer)
+/* Demo data is deliberately independent of presenter state/navigation. */
+static void demo_show(unsigned int index)
 {
-    lv_obj_t *label = lv_timer_get_user_data(timer);
-    uint32_t uptime = k_uptime_get_32() / 1000U;
+    static const ui_book_entry_t books[] = {
+        { "Call of Cthulhu", 15 },
+        { "The Fellowship of the Ring", 30 },
+        { "The Martian", 5 },
+    };
+    static const ui_group_entry_t groups[] = {
+        { "Japanese Words" },
+        { "Kanji" },
+        { "Katakana" },
+    };
 
-    lv_label_set_text_fmt(label, "Hello World!\n\nUptime: %u s", uptime);
-    printk("LVGL uptime: %u seconds\n", uptime);
+    switch (index) {
+    case 0:
+        ui_show_menu(0, 85);
+        break;
+    case 1:
+        ui_show_menu(1, 85);
+        break;
+    case 2:
+        ui_show_menu(2, 85);
+        break;
+    case 3:
+        ui_show_menu(3, 85);
+        break;
+    case 4:
+        ui_show_book_reader(
+            "O horror no barro. A coisa mais misericordiosa do mundo, "
+            "penso eu, e a incapacidade da mente humana de correlacionar "
+            "todo o seu conteudo. Vivemos em uma ilha.",
+            35);
+        break;
+    case 5:
+        ui_show_book_list(books, 3, 0);
+        break;
+    case 6:
+        ui_show_book_list(books, 3, 1);
+        break;
+    case 7:
+        ui_show_flashcard_group_list(groups, 3, 0);
+        break;
+    case 8:
+        ui_show_flashcard_group_list(groups, 3, 1);
+        break;
+    case 9:
+        ui_show_flashcard("みず");
+        break;
+    case 10:
+        ui_show_flashcard("Water");
+        break;
+    case 11:
+        ui_show_status(UI_STATUS_CONNECTING);
+        break;
+    case 12:
+        ui_show_status(UI_STATUS_DOWNLOADING);
+        break;
+    case 13:
+        ui_show_status(UI_STATUS_SUCCESS);
+        break;
+    case 14:
+        ui_show_status(UI_STATUS_FAILURE);
+        break;
+    default:
+        break;
+    }
 }
 
 int main(void)
 {
     lv_display_t *display;
-    lv_obj_t *screen;
-    lv_obj_t *label;
     int ret;
+    unsigned int demo_index = 0U;
 
-    printk("Heltec Wireless Paper V1.2 / Zephyr + LVGL\n");
-    printk("Display: %s\n", epd->name);
+    printk("Grimorio UI demo: Heltec Wireless Paper V1.2\n");
+    printk("Native display geometry: %u x %u\n",
+           DISPLAY_WIDTH, DISPLAY_HEIGHT);
 
     if (!device_is_ready(epd)) {
-        printk("ERROR: SSD1682 display device is not ready\n");
+        printk("ERROR: e-paper device is not ready\n");
         return -ENODEV;
     }
 
@@ -98,37 +220,41 @@ int main(void)
     }
 
     lv_init();
+    /* Without a tick source LVGL's timers (including the refresh timer) never
+     * fire. Harmless if Zephyr's LVGL glue already installed one. */
+    lv_tick_set_cb(k_uptime_get_32);
 
-    display = lv_display_create(DISPLAY_WIDTH, DISPLAY_HEIGHT);
-    if (display == NULL) {
-        printk("ERROR: lv_display_create failed\n");
-        return -ENOMEM;
-    }
+    display = lv_display_create(PANEL_WIDTH, PANEL_HEIGHT);
 
     lv_display_set_color_format(display, LV_COLOR_FORMAT_L8);
+
+    /* Rotate logical UI 90 degrees clockwise. */
+    lv_display_set_rotation(display, LV_DISPLAY_ROTATION_90);
     lv_display_set_flush_cb(display, display_flush);
-    lv_display_set_buffers(display, lvgl_draw_buffer, NULL,
-                           sizeof(lvgl_draw_buffer),
-                           LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(
+        display,
+        lvgl_draw_buffer,
+        NULL,
+        sizeof(lvgl_draw_buffer),
+        LV_DISPLAY_RENDER_MODE_PARTIAL
+    );
 
-    screen = lv_display_get_screen_active(display);
-    lv_obj_set_style_bg_color(screen, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
+    ret = ui_init(display);
+    if (ret < 0) {
+        printk("ui_init failed: %d\n", ret);
+        return ret;
+    }
 
-    label = lv_label_create(screen);
-    lv_label_set_text(label, "Hello World!\n\nUptime: 0 s");
-    lv_obj_set_style_text_color(label, lv_color_hex(0x000000), LV_PART_MAIN);
-    lv_obj_align(label, LV_ALIGN_CENTER, 0, 0);
-
-    /* Each text change triggers an LVGL flush and an e-paper refresh. */
-    lv_timer_create(counter_timer_cb, 5000, label);
-
-    printk("LVGL initialized; counter updates every 5 seconds\n");
-
+    /*
+     * One screen at a time: build it, force a synchronous refresh (this blocks
+     * until the e-paper flush is done, so the hold time below starts after the
+     * panel has actually changed), then hold it.
+     */
     while (1) {
-        lv_tick_inc(5);
-        (void)lv_timer_handler();
-        k_msleep(5);
+        demo_show(demo_index);
+        lv_refr_now(display);
+        k_msleep(DEMO_SCREEN_MS);
+        demo_index = (demo_index + 1U) % DEMO_SCREEN_COUNT;
     }
 
     return 0;
