@@ -22,6 +22,7 @@ target_sources(app PRIVATE
     src/ui/ui_reader.c
     src/ui/ui_status.c
     src/ui/ui_font.c
+    src/ui/ui_display.c
     src/ui/ui.c
     src/presenter/presenter.c
     src/input/buttons.c
