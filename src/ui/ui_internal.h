@@ -31,6 +31,9 @@ int32_t ui_height(void);
 /* A blank white, non-scrolling screen. Hand it to ui_screen_present(). */
 lv_obj_t *ui_screen_create(void);
 
+/* Get the custom font */
+const lv_font_t *ui_font_text_get(void);
+
 /* Loads `screen` and deletes the screen it replaces. */
 void ui_screen_present(lv_obj_t *screen);
 

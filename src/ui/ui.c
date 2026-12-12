@@ -3,6 +3,8 @@
 
 #include <errno.h>
 
+LV_FONT_DECLARE(ui_font_text);
+
 int ui_init(lv_display_t *display)
 {
     if (display == NULL) {
@@ -17,6 +19,11 @@ int ui_init(lv_display_t *display)
      */
     lv_display_set_default(display);
     return 0;
+}
+
+const lv_font_t *ui_font_text_get(void)
+{
+    return &ui_font_text;
 }
 
 int32_t ui_width(void)
@@ -71,7 +78,7 @@ lv_obj_t *ui_label(lv_obj_t *parent, const char *text, const lv_font_t *font)
     lv_obj_remove_style_all(label);
     lv_label_set_text(label, text != NULL ? text : "");
     lv_obj_set_style_text_color(label, UI_BLACK, LV_PART_MAIN);
-    lv_obj_set_style_text_font(label, font != NULL ? font : lv_font_get_default(),
+    lv_obj_set_style_text_font(label, font != NULL ? font : ui_font_text_get(),
                                LV_PART_MAIN);
 
     return label;

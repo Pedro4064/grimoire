@@ -3,7 +3,7 @@
 
 #include <stdio.h>
 
-#define READER_LINES     5
+#define READER_LINES     3
 #define BAR_THICKNESS    3
 #define PERCENT_RESERVE  44     /* room for "100%" right of the bar */
 
@@ -15,7 +15,7 @@ static lv_point_precise_t dotted_points[2];
 
 void ui_show_book_reader(const char *text, uint8_t progress_percent)
 {
-    const lv_font_t *font = lv_font_get_default();
+    const lv_font_t *font = ui_font_text_get();
     const int32_t line_h = lv_font_get_line_height(font);
     const int32_t w = ui_width();
     const int32_t h = ui_height();

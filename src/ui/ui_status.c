@@ -5,7 +5,7 @@
 
 void ui_show_status(ui_status_t status)
 {
-    const lv_font_t *font = lv_font_get_default();
+    const lv_font_t *font = ui_font_text_get();
     const int32_t w = ui_width();
     const int32_t h = ui_height();
     lv_obj_t *screen = ui_screen_create();
