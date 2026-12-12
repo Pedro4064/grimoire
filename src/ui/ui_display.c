@@ -145,4 +145,6 @@ lv_display_t *ui_display_create()
         sizeof(lvgl_draw_buffer),
         LV_DISPLAY_RENDER_MODE_PARTIAL
     );
+
+    return display;
 }
