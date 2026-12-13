@@ -7,6 +7,7 @@
 
 #include <zephyr/dt-bindings/gpio/gpio.h>
 #include <zephyr/dt-bindings/pinctrl/esp32s3-pinctrl.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
 
 / {
     chosen {
@@ -14,6 +15,30 @@
         zephyr,console = &uart0;
         zephyr,shell-uart = &uart0;
     };
+
+    aliases {
+        user-button = &user_btn;
+    };
+
+    gpio_buttons:gpio_buttons {
+        compatible = "gpio-keys";
+        user_btn:user_btn {
+            gpios = <&gpio0 0 (GPIO_ACTIVE_LOW)>;
+            label = "user button";
+            zephyr,code = <INPUT_KEY_0>;
+        };
+    };
+
+    double_tap {
+        input = <&gpio_buttons>;
+        compatible = "zephyr,input-double-tap";
+        input-codes = <INPUT_KEY_0>;
+        single-tap-codes = <INPUT_KEY_1>;
+        double-tap-codes = <INPUT_KEY_2>;
+        double-tap-delay-ms = <300>;
+    };
+
+
 };
 
 &pinctrl {

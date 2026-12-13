@@ -44,7 +44,7 @@ lv_obj_t *ui_screen_create(void)
     lv_obj_set_size(screen, ui_width(), ui_height());
     lv_obj_set_style_bg_color(screen, UI_WHITE, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(screen, false);
 
     return screen;
 }
@@ -92,7 +92,7 @@ lv_obj_t *ui_box(lv_obj_t *parent, int32_t w, int32_t h,
 
     lv_obj_remove_style_all(obj);
     lv_obj_set_size(obj, w, h);
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(obj, false);
     lv_obj_set_style_bg_color(obj, fill, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_color(obj, border, LV_PART_MAIN);

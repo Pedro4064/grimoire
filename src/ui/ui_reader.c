@@ -42,7 +42,7 @@ void ui_show_book_reader(const char *text, uint8_t progress_percent)
      */
     viewport = lv_obj_create(screen);
     lv_obj_remove_style_all(viewport);
-    lv_obj_remove_flag(viewport, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(viewport, false);
     lv_obj_set_size(viewport, w - (2 * UI_MARGIN), READER_LINES * line_h);
     lv_obj_set_pos(viewport, UI_MARGIN, text_y);
 

@@ -7,7 +7,10 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/display.h>
 #include <zephyr/kernel.h>
-#include <zephyr/sys/printk.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/logging/log_ctrl.h>
+
+LOG_MODULE_REGISTER(APP, LOG_LEVEL_DBG);
 
 #include <lvgl.h>
 
@@ -18,6 +21,24 @@
 #define DEMO_SCREEN_COUNT   15U
 
 static const struct device *epd = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
+
+#include <zephyr/input/input.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+static void tap_cb(struct input_event *evt, void *user_data)
+{
+	if (!evt->sync) {
+		return;
+	}
+
+	if (evt->code == INPUT_KEY_2 && evt->value == 1) {
+        LOG_ERR("Double tap detected");
+	} else if (evt->code == INPUT_KEY_1 && evt->value == 1) {
+		LOG_ERR("Single tap detected");
+	}
+}
+
+INPUT_CALLBACK_DEFINE(NULL, tap_cb, NULL);
 
 /* Demo data is deliberately independent of presenter state/navigation. */
 static void demo_show(unsigned int index)
@@ -94,14 +115,14 @@ int main(void)
     lv_display_t *display; 
     unsigned int demo_index = 0U;
 
-    printk("Grimorio UI demo: Heltec Wireless Paper V1.2\n");
+    LOG_INF("Grimorio UI demo: Heltec Wireless Paper V1.2\n");
 
     if (!device_is_ready(epd)) {
-        printk("ERROR: e-paper device is not ready\n");
+        LOG_INF("ERROR: e-paper device is not ready\n");
         return -ENODEV;
     }
     else if (display_blanking_off(epd) < 0) {
-        printk("display_blanking_off failed: %d\n", ret);
+        LOG_INF("display_blanking_off failed: %d\n", ret);
         return ret;
     }
 
@@ -111,7 +132,7 @@ int main(void)
     display = ui_display_create();
     ret = ui_init(display);
     if (ret < 0) {
-        printk("ui_init failed: %d\n", ret);
+        LOG_INF("ui_init failed: %d\n", ret);
         return ret;
     }
 

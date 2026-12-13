@@ -491,19 +491,19 @@ static int ssd1682_init(const struct device *dev)
 
 #define SSD1682_DEFINE(inst)                                                   \
     static struct ssd1682_data ssd1682_data_##inst;                            \
-    static const struct ssd1682_config ssd1682_config_##inst = {                \
+    static const struct ssd1682_config ssd1682_config_##inst = {               \
         .spi = SPI_DT_SPEC_INST_GET(inst,                                      \
-                SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB, 0),            \
-        .dc = GPIO_DT_SPEC_INST_GET(inst, dc_gpios),                            \
-        .reset = GPIO_DT_SPEC_INST_GET(inst, reset_gpios),                      \
-        .busy = GPIO_DT_SPEC_INST_GET(inst, busy_gpios),                        \
-        .power = GPIO_DT_SPEC_INST_GET(inst, power_gpios),                      \
+                SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB),      \
+        .dc = GPIO_DT_SPEC_INST_GET(inst, dc_gpios),                           \
+        .reset = GPIO_DT_SPEC_INST_GET(inst, reset_gpios),                     \
+        .busy = GPIO_DT_SPEC_INST_GET(inst, busy_gpios),                       \
+        .power = GPIO_DT_SPEC_INST_GET(inst, power_gpios),                     \
         .full_update_every = DT_INST_PROP_OR(inst, full_update_every, 15),     \
         .border_full = DT_INST_PROP_OR(inst, border_full, 0x01),               \
-        .border_fast = DT_INST_PROP_OR(inst, border_fast, 0x81),                \
-    };                                                                          \
+        .border_fast = DT_INST_PROP_OR(inst, border_fast, 0x81),               \
+    };                                                                         \
     DEVICE_DT_INST_DEFINE(inst, ssd1682_init, NULL,                            \
-                          &ssd1682_data_##inst, &ssd1682_config_##inst,         \
+                          &ssd1682_data_##inst, &ssd1682_config_##inst,        \
                           POST_KERNEL, 80, &ssd1682_api);
 
 DT_INST_FOREACH_STATUS_OKAY(SSD1682_DEFINE)

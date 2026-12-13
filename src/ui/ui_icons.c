@@ -96,7 +96,7 @@ lv_obj_t *ui_icon_create(lv_obj_t *parent, ui_icon_t icon, lv_color_t c)
 
     lv_obj_remove_style_all(root);
     lv_obj_set_size(root, UI_ICON_SIZE, UI_ICON_SIZE);
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(root, false);
 
     switch (icon) {
     case UI_ICON_BOOK:
