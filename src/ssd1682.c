@@ -493,7 +493,7 @@ static int ssd1682_init(const struct device *dev)
     static struct ssd1682_data ssd1682_data_##inst;                            \
     static const struct ssd1682_config ssd1682_config_##inst = {               \
         .spi = SPI_DT_SPEC_INST_GET(inst,                                      \
-                SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB),      \
+                SPI_OP_MODE_CONTROLLER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB),  \
         .dc = GPIO_DT_SPEC_INST_GET(inst, dc_gpios),                           \
         .reset = GPIO_DT_SPEC_INST_GET(inst, reset_gpios),                     \
         .busy = GPIO_DT_SPEC_INST_GET(inst, busy_gpios),                       \
