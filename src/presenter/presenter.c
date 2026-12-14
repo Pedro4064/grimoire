@@ -1,8 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "presenter.h"
+#include "ui/ui.h"
+#include "zephyr/kernel.h"
 #include <stddef.h>
+#include <stdint.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/logging/log_ctrl.h>
 
-static presenter_state_t s;
+LOG_MODULE_REGISTER(PRESENTER, LOG_LEVEL_DBG);
+
+static presenter_state_t presenter_state;
+
+K_MSGQ_DEFINE(presenter_event_msg_q, sizeof(struct presenter_event_msg),5,4);
 
 static const ui_book_entry_t books[] = {
     { "Call of Cthulhu", 15 },
@@ -16,18 +25,26 @@ static const ui_group_entry_t groups[] = {
     { "Japanese Words" },
 };
 
+static uint32_t wrapping_increment(uint32_t current, uint32_t max)
+{
+    return (current + 1)%max;
+}
+
 static void render(void)
 {
-    switch (s.screen) {
+    switch (presenter_state.screen) {
     case UI_SCREEN_MENU:
-        ui_show_menu(s.menu_selection, s.battery_percent);
+        ui_show_menu(presenter_state.menu_selection, presenter_state.battery_percent);
         break;
     case UI_SCREEN_BOOK_LIST:
-        ui_show_book_list(books, 3, s.list_selection);
+        ui_show_book_list(books, 3, presenter_state.list_selection);
         break;
     case UI_SCREEN_FLASHCARD_GROUP_LIST:
-        ui_show_flashcard_group_list(groups, 3, s.list_selection);
+        ui_show_flashcard_group_list(groups, 3, presenter_state.list_selection);
         break;
+
+    case UI_SCREEN_CONNECTING:
+        ui_show_status(UI_STATUS_CONNECTING);
     default:
         break;
     }
@@ -35,63 +52,65 @@ static void render(void)
 
 void presenter_init(void)
 {
-    s.screen = UI_SCREEN_MENU;
-    s.menu_selection = 0;
-    s.list_selection = 0;
-    s.battery_percent = 100;
+    presenter_state.screen = UI_SCREEN_MENU;
+    presenter_state.menu_selection = 0;
+    presenter_state.list_selection = 0;
+    presenter_state.battery_percent = 100;
     render();
 }
 
 void presenter_handle_button(presenter_button_t button)
 {
+    LOG_ERR("presenter button handler called");
     if (button == PRESENTER_BUTTON_BACK) {
-        s.screen = UI_SCREEN_MENU;
+        presenter_state.screen = UI_SCREEN_MENU;
         render();
         return;
     }
 
-    switch (s.screen) {
-    case UI_SCREEN_MENU:
-        if (button == PRESENTER_BUTTON_UP) {
-            s.menu_selection = (s.menu_selection == 0U) ? 3U :
-                               (uint8_t)(s.menu_selection - 1U);
-        } else if (button == PRESENTER_BUTTON_DOWN) {
-            s.menu_selection = (uint8_t)((s.menu_selection + 1U) % 4U);
-        } else if (button == PRESENTER_BUTTON_SELECT) {
-            s.list_selection = 0;
-            if (s.menu_selection == 0U || s.menu_selection == 1U) {
-                s.screen = UI_SCREEN_BOOK_LIST;
-            } else if (s.menu_selection == 2U) {
-                s.screen = UI_SCREEN_FLASHCARD_GROUP_LIST;
-            } else {
-                s.screen = UI_SCREEN_CONNECTING;
-                ui_show_status(UI_STATUS_CONNECTING);
+    switch (presenter_state.screen) {
+        case UI_SCREEN_MENU:
+            if (button == PRESENTER_BUTTON_NEXT) {
+                presenter_state.menu_selection = wrapping_increment(presenter_state.menu_selection, UI_MENU_ITEM_COUNT);
+            } else if (button == PRESENTER_BUTTON_SELECT) {
+                presenter_state.list_selection = 0;
+                switch (presenter_state.menu_selection) {
+                    case 0:
+                        presenter_state.screen = UI_SCREEN_BOOK_READER;
+                        break;
+                    case 1:
+                        presenter_state.screen = UI_SCREEN_BOOK_LIST;
+                        break;
+                    case 2:
+                        presenter_state.screen = UI_SCREEN_FLASHCARD_GROUP_LIST;
+                        break;
+                    case 3:
+                        presenter_state.screen = UI_SCREEN_CONNECTING;
+                        // TODO: Add the call for the opds subsystem to start wifi connection
+                        break;
+                }
+            }
+            break;
+
+        case UI_SCREEN_BOOK_LIST:
+        case UI_SCREEN_FLASHCARD_GROUP_LIST: {
+            size_t count = 3U;
+            if (button == PRESENTER_BUTTON_NEXT &&
+                    (presenter_state.list_selection + 1U) < count) {
+                presenter_state.list_selection++;
+            } else if (button == PRESENTER_BUTTON_SELECT) {
+                if (presenter_state.screen == UI_SCREEN_BOOK_LIST) {
+                    presenter_state.screen = UI_SCREEN_BOOK_READER;
+                    ui_show_book_reader("Book content supplied by the model.",
+                                        books[presenter_state.list_selection].progress_percent);
+                } else {
+                    presenter_state.screen = UI_SCREEN_FLASHCARD;
+                    ui_show_flashcard("みず");
+                }
                 return;
             }
+            break;
         }
-        break;
-
-    case UI_SCREEN_BOOK_LIST:
-    case UI_SCREEN_FLASHCARD_GROUP_LIST: {
-        size_t count = 3U;
-        if (button == PRESENTER_BUTTON_UP && s.list_selection > 0U) {
-            s.list_selection--;
-        } else if (button == PRESENTER_BUTTON_DOWN &&
-                   (s.list_selection + 1U) < count) {
-            s.list_selection++;
-        } else if (button == PRESENTER_BUTTON_SELECT) {
-            if (s.screen == UI_SCREEN_BOOK_LIST) {
-                s.screen = UI_SCREEN_BOOK_READER;
-                ui_show_book_reader("Book content supplied by the model.",
-                                    books[s.list_selection].progress_percent);
-            } else {
-                s.screen = UI_SCREEN_FLASHCARD;
-                ui_show_flashcard("みず");
-            }
-            return;
-        }
-        break;
-    }
 
     default:
         return;
@@ -102,29 +121,29 @@ void presenter_handle_button(presenter_button_t button)
 
 void presenter_set_battery(uint8_t percent)
 {
-    s.battery_percent = percent > 100U ? 100U : percent;
-    if (s.screen == UI_SCREEN_MENU) render();
+    presenter_state.battery_percent = percent > 100U ? 100U : percent;
+    if (presenter_state.screen == UI_SCREEN_MENU) render();
 }
 
 void presenter_show_book(const char *text, uint8_t progress)
 {
-    s.screen = UI_SCREEN_BOOK_READER;
+    presenter_state.screen = UI_SCREEN_BOOK_READER;
     ui_show_book_reader(text, progress);
 }
 
 void presenter_show_flashcard(const char *text)
 {
-    s.screen = UI_SCREEN_FLASHCARD;
+    presenter_state.screen = UI_SCREEN_FLASHCARD;
     ui_show_flashcard(text);
 }
 
 void presenter_set_status(ui_status_t status)
 {
     switch (status) {
-    case UI_STATUS_CONNECTING: s.screen = UI_SCREEN_CONNECTING; break;
-    case UI_STATUS_DOWNLOADING: s.screen = UI_SCREEN_DOWNLOADING; break;
-    case UI_STATUS_SUCCESS: s.screen = UI_SCREEN_SUCCESS; break;
-    case UI_STATUS_FAILURE: s.screen = UI_SCREEN_FAILURE; break;
+    case UI_STATUS_CONNECTING: presenter_state.screen = UI_SCREEN_CONNECTING; break;
+    case UI_STATUS_DOWNLOADING: presenter_state.screen = UI_SCREEN_DOWNLOADING; break;
+    case UI_STATUS_SUCCESS: presenter_state.screen = UI_SCREEN_SUCCESS; break;
+    case UI_STATUS_FAILURE: presenter_state.screen = UI_SCREEN_FAILURE; break;
     default: return;
     }
     ui_show_status(status);
@@ -132,5 +151,21 @@ void presenter_set_status(ui_status_t status)
 
 const presenter_state_t *presenter_get_state(void)
 {
-    return &s;
+    return &presenter_state;
+}
+
+void presenter_task(void *arg_1, void *arg_2, void *arg_3)
+{
+    LOG_ERR("presenter task called");
+    static struct presenter_event_msg event = {0};
+    while (1) {
+        (void)k_msgq_get(&presenter_event_msg_q, &event, K_FOREVER);
+        LOG_ERR("presenter received msg %d", event.event);
+        switch (event.event) {
+            case PRESENTER_EVENT_BTN_PRESSED:
+                LOG_INF("BTN PRESSED: %d", event.data.btn);
+                presenter_handle_button(event.data.btn);
+                break;
+        }
+    }
 }

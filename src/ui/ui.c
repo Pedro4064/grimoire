@@ -54,6 +54,7 @@ void ui_screen_present(lv_obj_t *screen)
     lv_obj_t *old = lv_screen_active();
 
     lv_screen_load(screen);
+    lv_refr_now(NULL);
 
     /* Free the screen we just replaced right away (not lv_obj_delete_async),
      * so at most one screen's worth of objects lives in LVGL's heap. */

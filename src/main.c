@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
+#include "zephyr/sleep.h"
 #include <errno.h>
 #include <stdint.h>
 
@@ -16,9 +17,13 @@ LOG_MODULE_REGISTER(APP, LOG_LEVEL_DBG);
 
 #include "ui/ui.h"
 #include "ui/ui_display.h"
+#include "presenter/presenter.h"
 
 #define DEMO_SCREEN_MS      4000U
 #define DEMO_SCREEN_COUNT   15U
+
+#define STACK_SIZE 8192
+#define PRIORITY 5 
 
 static const struct device *epd = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
 
@@ -31,16 +36,38 @@ static void tap_cb(struct input_event *evt, void *user_data)
 		return;
 	}
 
-	if (evt->code == INPUT_KEY_4 && evt->value == 1) {
+    if (evt->value != 1)
+        return;
+
+    struct presenter_event_msg event = {0};
+	if (evt->code == INPUT_KEY_4) {
         LOG_ERR("Double tap detected");
-	} else if (evt->code == INPUT_KEY_2 && evt->value == 1) {
+        event.data.btn = PRESENTER_BUTTON_BACK;
+	} else if (evt->code == INPUT_KEY_2) {
 		LOG_ERR("Single tap detected");
-	}else if (evt->code == INPUT_KEY_3 && evt->value == 1) {
+        event.data.btn = PRESENTER_BUTTON_NEXT;
+	}else if (evt->code == INPUT_KEY_3) {
 		LOG_ERR("Long tap detected");
-	}
+        event.data.btn = PRESENTER_BUTTON_SELECT;
+	}else {
+        return;
+    }
+
+
+    // TODO: better handling of await timeout
+    k_msgq_put(&presenter_event_msg_q, &event, K_MSEC(1000));
 }
 
 INPUT_CALLBACK_DEFINE(NULL, tap_cb, NULL);
+K_THREAD_DEFINE(
+    presenter_id,
+    STACK_SIZE,
+    presenter_task,
+    NULL, NULL, NULL,
+    PRIORITY,
+    0,
+    -1
+);
 
 /* Demo data is deliberately independent of presenter state/navigation. */
 static void demo_show(unsigned int index)
@@ -115,7 +142,7 @@ int main(void)
 {
     int ret;
     lv_display_t *display; 
-    unsigned int demo_index = 0U;
+    // unsigned int demo_index = 0U;
 
     LOG_INF("Grimorio UI demo: Heltec Wireless Paper V1.2\n");
 
@@ -137,17 +164,23 @@ int main(void)
         LOG_INF("ui_init failed: %d\n", ret);
         return ret;
     }
+    presenter_init();
 
     /*
      * One screen at a time: build it, force a synchronous refresh (this blocks
      * until the e-paper flush is done, so the hold time below starts after the
      * panel has actually changed), then hold it.
      */
+    // while (1) {
+    //     demo_show(demo_index);
+    //     lv_refr_now(display);
+    //     k_msleep(DEMO_SCREEN_MS);
+    //     demo_index = (demo_index + 1U) % DEMO_SCREEN_COUNT;
+    // }
+    k_thread_start(presenter_id);
     while (1) {
-        demo_show(demo_index);
-        lv_refr_now(display);
-        k_msleep(DEMO_SCREEN_MS);
-        demo_index = (demo_index + 1U) % DEMO_SCREEN_COUNT;
+        LOG_INF("Periodical wakup");
+        k_msleep(1000);
     }
 
     return 0;
