@@ -31,10 +31,12 @@ static void tap_cb(struct input_event *evt, void *user_data)
 		return;
 	}
 
-	if (evt->code == INPUT_KEY_2 && evt->value == 1) {
+	if (evt->code == INPUT_KEY_4 && evt->value == 1) {
         LOG_ERR("Double tap detected");
-	} else if (evt->code == INPUT_KEY_1 && evt->value == 1) {
+	} else if (evt->code == INPUT_KEY_2 && evt->value == 1) {
 		LOG_ERR("Single tap detected");
+	}else if (evt->code == INPUT_KEY_3 && evt->value == 1) {
+		LOG_ERR("Long tap detected");
 	}
 }
 
@@ -122,8 +124,8 @@ int main(void)
         return -ENODEV;
     }
     else if (display_blanking_off(epd) < 0) {
-        LOG_INF("display_blanking_off failed: %d\n", ret);
-        return ret;
+        LOG_INF("display_blanking_off failed\n");
+        return 0;
     }
 
     

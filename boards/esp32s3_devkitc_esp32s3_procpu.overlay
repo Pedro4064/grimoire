@@ -28,13 +28,22 @@
             zephyr,code = <INPUT_KEY_0>;
         };
     };
+    
+    long_press: long_press {
+		compatible = "zephyr,input-longpress";
+		input = <&gpio_buttons>;
+		input-codes = <INPUT_KEY_0>;
+		short-codes = <INPUT_KEY_1>; /* Intermediate code */
+		long-codes = <INPUT_KEY_3>;  /* Final: Long press */
+		long-delay-ms = <1000>;
+	}; 
 
     double_tap {
-        input = <&gpio_buttons>;
+        input = <&long_press>;
         compatible = "zephyr,input-double-tap";
-        input-codes = <INPUT_KEY_0>;
-        single-tap-codes = <INPUT_KEY_1>;
-        double-tap-codes = <INPUT_KEY_2>;
+        input-codes = <INPUT_KEY_1>;
+        single-tap-codes = <INPUT_KEY_2>;
+        double-tap-codes = <INPUT_KEY_4>;
         double-tap-delay-ms = <300>;
     };
 
