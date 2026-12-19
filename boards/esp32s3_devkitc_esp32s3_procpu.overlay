@@ -47,7 +47,32 @@
         double-tap-delay-ms = <300>;
     };
 
+    fstab {
+        compatible = "zephyr,fstab";
+        lfs1: lfs1 {
+            compatible = "zephyr,fstab,littlefs";
+            mount-point = "/grimoire";
+            partition = <&data_partition>;
+            automount;
+            read-size = <16>;
+            prog-size = <16>;
+            cache-size = <64>;
+            lookahead-size = <32>;
+            block-cycles = <512>;
+        };
+    };
 
+
+};
+
+&flash0 {
+	partitions {
+		data_partition: partition@400000 {
+			compatible = "zephyr,mapped-partition";
+			label = "data";
+			reg = <0x400000 DT_SIZE_M(4)>;
+		};
+	};
 };
 
 &pinctrl {

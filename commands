@@ -1,0 +1,5 @@
+# Pre-compile fs
+littlefs-python create --compact --no-pad --block-size 4096 --fs-size 4mb     ./fs     fs.bin
+
+# Flash  fs
+esptool --chip esp32s3     --port /dev/ttyUSB0     write-flash     0x400000   fs.bin
