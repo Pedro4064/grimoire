@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-#include "ui_internal.h"
+#include "ui/ui_internal.h"
 
 /*
  * Icons are built from a few LVGL primitives on a UI_ICON_SIZE (40x40) grid:

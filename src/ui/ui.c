@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-#include "ui_internal.h"
+#include "ui/ui_internal.h"
 
 #include <errno.h>
 

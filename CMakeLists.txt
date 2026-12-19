@@ -9,7 +9,7 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(heltec_wireless_paper_lvgl)
 
 target_include_directories(app PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/inc
 )
 
 target_sources(app PRIVATE
@@ -25,5 +25,4 @@ target_sources(app PRIVATE
     src/ui/ui_display.c
     src/ui/ui.c
     src/presenter/presenter.c
-    src/input/buttons.c
 )
