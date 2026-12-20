@@ -3,6 +3,10 @@ cmake_minimum_required(VERSION 3.20)
 project(grimoire_testing C)
 enable_testing()
 
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type" FORCE)
+endif()
+
 add_library(parser
     unity/unity.c
     ../src/library/parser/catalog.c
