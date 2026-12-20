@@ -51,7 +51,7 @@ static int parse_numeric_field(const char *buffer, unsigned int buffer_len, int 
 static enum parse_field_result parse_title(const char *buffer, unsigned int buffer_len, int col_start_idx, int col_end_idx, struct lib_book_entry *entry)
 {
 
-    int title_len = MAX(col_end_idx - col_start_idx, 0);
+    int title_len = MAX(col_end_idx - col_start_idx + 1, 0);
     memcpy(entry->name, &buffer[col_start_idx], MIN(title_len, LIB_MAX_BOOK_NAME_LEN_));
     return PARSE_OK;
 }
@@ -124,13 +124,13 @@ enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, stru
 
         if(NEW_LINE == buffer[char_idx]){
             // Does not store malformed entries, override
-            if(ENTRY_NUM_COL != col_idx+1){
-                col_idx = 0;
+            int last_entry_last_col_idx = col_idx;
+            col_idx = 0;
+            if(ENTRY_NUM_COL != last_entry_last_col_idx){
                 entry_buffer_start_idx = char_idx+1;
                 continue;
             }
             else if(PARSE_OK != parse){
-                col_idx = 0;
                 continue;
             }
 
