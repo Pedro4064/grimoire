@@ -15,6 +15,39 @@ enum parse_field_result {
     PARSE_FAIL
 };
 
+static int parser_math_pow(int num, unsigned int expo)
+{
+    int res = 1;
+    for (int i = 0; i < expo; i++)
+        res *= num;
+
+    return res;
+}
+
+static enum parse_field_result parse_check_numeric_field(const char *buffer, unsigned int buffer_len, int col_start_idx, int col_end_idx)
+{
+    for (int char_idx = col_start_idx; char_idx <= col_end_idx && char_idx < buffer_len && char_idx >= 0; char_idx++) {
+        if (buffer[char_idx] > '9' || buffer[char_idx] < '0')
+            return PARSE_FAIL;
+    }
+
+    return PARSE_OK;
+}
+
+static int parse_numeric_field(const char *buffer, unsigned int buffer_len, int col_start_idx, int col_end_idx)
+{
+    int res = 0;
+    int num_digit = 0;
+    int order_magnitude = col_end_idx - col_start_idx;
+
+    for (int digit_idx = 0; digit_idx <= order_magnitude && col_start_idx+digit_idx <= col_end_idx ; digit_idx++) {
+        num_digit = buffer[col_start_idx + digit_idx] - '0';
+        res += parser_math_pow(10, order_magnitude - digit_idx)*num_digit;
+    }
+
+    return res;
+}
+
 static enum parse_field_result parse_title(const char *buffer, unsigned int buffer_len, int col_start_idx, int col_end_idx, struct lib_book_entry *entry)
 {
 
@@ -23,16 +56,27 @@ static enum parse_field_result parse_title(const char *buffer, unsigned int buff
     return PARSE_OK;
 }
 
-__attribute__((warning("TODO: parse_read is not implemented yet")))
 static enum parse_field_result parse_read(const char *buffer, unsigned int buffer_len, int col_start_idx, int col_end_idx, struct lib_book_entry *entry)
 {
+    enum parse_field_result res = PARSE_OK;
+    res = parse_check_numeric_field(buffer, buffer_len, col_start_idx, col_end_idx);
+    if (res != PARSE_OK)
+        return res;
+
+    entry->read = (unsigned int)parse_numeric_field(buffer, buffer_len, col_start_idx, col_end_idx);
 
     return PARSE_OK;
 }
 
-__attribute__((warning("TODO: parse_total is not implemented yet")))
 static enum parse_field_result parse_total(const char *buffer, unsigned int buffer_len, int col_start_idx, int col_end_idx, struct lib_book_entry *entry)
 {
+    enum parse_field_result res = PARSE_OK;
+    res = parse_check_numeric_field(buffer, buffer_len, col_start_idx, col_end_idx);
+    if (res != PARSE_OK)
+        return res;
+
+    entry->total = (unsigned int)parse_numeric_field(buffer, buffer_len, col_start_idx, col_end_idx);
+
     return PARSE_OK;
 }
 
@@ -68,11 +112,11 @@ enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, stru
 
     for (int char_idx = 0; char_idx < buffer_len && entry_idx < max_num_entries; char_idx++) {
 
-        bool last_field = (ENTRY_NUM_COL == col_idx+1 && DELIMITER == buffer[char_idx]);
+        bool last_field = (ENTRY_NUM_COL == col_idx+1 && NEW_LINE == buffer[char_idx]);
         bool field_del_found = (DELIMITER == buffer[char_idx]);
         if((field_del_found ||  last_field)){
 
-            parse = parse || parse_fields(col_idx, buffer, buffer_len, entry_buffer_start_idx, char_idx, &entries[entry_idx]);
+            parse = parse || parse_fields(col_idx, buffer, buffer_len, entry_buffer_start_idx, char_idx-1, &entries[entry_idx]);
             entry_buffer_start_idx = char_idx+1;
             col_idx++;
         }
