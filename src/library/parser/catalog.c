@@ -100,7 +100,7 @@ static enum parse_field_result parse_fields(int col_idx, const char *buffer, uns
     return parse;
 }
 
-enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, struct lib_book_entry *entries, int max_num_entries)
+enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, struct lib_book_catalog *catalog)
 {
     enum parse_field_result parse = PARSE_OK;
     int entry_buffer_start_idx = 0;
@@ -109,10 +109,13 @@ enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, stru
 
     if (NULL == buffer)
         return CATALOG_READ_FAIL;
+    else if (NULL == catalog)
+        return CATALOG_INVALID;
 
-    for (int char_idx = 0; char_idx < buffer_len && entry_idx < max_num_entries; char_idx++) {
+    struct lib_book_entry *entries = catalog->book_entries;
+    for (int char_idx = 0; char_idx < buffer_len && entry_idx < catalog->max_num_entries; char_idx++) {
 
-        bool last_field = (ENTRY_NUM_COL == col_idx+1 && NEW_LINE == buffer[char_idx]);
+        bool last_field = (ENTRY_NUM_COL == col_idx+1 && (NEW_LINE == buffer[char_idx] || '\0' == buffer[char_idx]));
         bool field_del_found = (DELIMITER == buffer[char_idx]);
         if((field_del_found ||  last_field)){
 
@@ -122,7 +125,7 @@ enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, stru
         }
         
 
-        if(NEW_LINE == buffer[char_idx]){
+        if(NEW_LINE == buffer[char_idx] || '\0' == buffer[char_idx]){
             // Does not store malformed entries, override
             int last_entry_last_col_idx = col_idx;
             col_idx = 0;
@@ -136,6 +139,7 @@ enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, stru
 
             // If formatted ok and all fields populated, ok
             entry_idx++;
+            catalog->num_books++;
         }
     }
 

@@ -7,9 +7,10 @@ enum catalog_res {
     CATALOG_READ_OK,
     CATALOG_READ_EMPTY,
     CATALOG_READ_MALFORMED,
+    CATALOG_INVALID,
     CATALOG_READ_FAIL,
 };
 
-enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, struct lib_book_entry *entries, int max_num_entries);
+enum catalog_res parse_catalog(const char *buffer, unsigned int buffer_len, struct lib_book_catalog *catalog);
 
 #endif

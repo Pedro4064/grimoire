@@ -20,6 +20,7 @@ void tearDown(){}
 
 static char buffer[BUFFER_SIZE];
 static struct lib_book_entry book_list[BOOK_ENTRIES_MAX] = {0};
+static struct lib_book_catalog catalog = {.book_entries = book_list, .max_num_entries = BOOK_ENTRIES_MAX, .num_books = 0};
 
 static void prep_test()
 {
@@ -49,8 +50,17 @@ void test(void)
         return;
 
     printf("%s\n", buffer);
-    parse_catalog(buffer, sizeof(buffer), (struct lib_book_entry*)&book_list, BOOK_ENTRIES_MAX);
-    TEST_ASSERT_EQUAL_INT32(32, 31);
+    parse_catalog(buffer, sizeof(buffer), &catalog);
+    TEST_ASSERT(catalog.num_books == 2);
+
+    TEST_ASSERT(catalog.book_entries[0].read == 0);
+    TEST_ASSERT(catalog.book_entries[0].total == 515313);
+    TEST_ASSERT(strcmp(catalog.book_entries[0].name, "O Chamado de Cthulhu.txt") == 0);
+
+    TEST_ASSERT(catalog.book_entries[1].read == 200);
+    TEST_ASSERT(catalog.book_entries[1].total == 905313);
+    TEST_ASSERT(strcmp(catalog.book_entries[1].name, "O Senhor dos Aneis: A Sociedade do Anel") == 0);
+
 }
 int main()
 {

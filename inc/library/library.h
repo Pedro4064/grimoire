@@ -10,6 +10,13 @@ struct lib_book_entry {
     unsigned int total;
 };
 
+struct lib_book_catalog {
+
+    struct lib_book_entry* book_entries;
+    unsigned int num_books;
+    unsigned int max_num_entries;
+};
+
 struct lib_flash_card_entry {
     char question[LIB_MAX_FLASH_CARD_LEN_];
     char answer[LIB_MAX_FLASH_CARD_LEN_];
